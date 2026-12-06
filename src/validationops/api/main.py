@@ -4,8 +4,12 @@ from fastapi import FastAPI, Response
 from pydantic import BaseModel
 
 from validationops.health.checks import check_db, check_redis
+from validationops.webhooks.github import router as github_webhook_router
 
 app = FastAPI(title="ValidationOps", version="0.1.0")
+
+# Inbound CI webhooks (GitHub first; TeamCity later).
+app.include_router(github_webhook_router)
 
 
 class HealthResponse(BaseModel):
