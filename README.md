@@ -39,3 +39,22 @@ uv run alembic current               # show the applied revision
 docker compose exec postgres psql -U validationops -c "\dt"
 docker compose exec postgres psql -U validationops -c "\d failure_events"
 ```
+
+## Signed webhook (Step 4)
+
+`POST /webhooks/github` accepts a GitHub webhook only when its
+`X-Hub-Signature-256` header matches an HMAC-SHA256 of the raw body, computed
+with `GITHUB_WEBHOOK_SECRET`. Valid → `202 Accepted`; missing or wrong → `401`.
+No database writes yet (that is Step 5).
+
+```bash
+# valid signature -> 202
+SECRET=dev-secret-change-me
+BODY='{"action":"completed"}'
+SIG="sha256=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $2}')"
+curl -i -X POST localhost:8000/webhooks/github \
+  -H "X-Hub-Signature-256: $SIG" -H "Content-Type: application/json" -d "$BODY"
+
+# missing/wrong signature -> 401
+curl -i -X POST localhost:8000/webhooks/github -d "$BODY"
+```

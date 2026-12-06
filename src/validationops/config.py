@@ -15,5 +15,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://validationops:validationops@localhost:5432/validationops"
     redis_url: str = "redis://localhost:6379/0"
 
+    # Shared secret used to verify GitHub webhook signatures (HMAC-SHA256).
+    # Override via the GITHUB_WEBHOOK_SECRET env var; never commit the real one.
+    github_webhook_secret: str = "dev-secret-change-me"
+
 
 settings = Settings()
