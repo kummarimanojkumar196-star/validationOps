@@ -22,6 +22,8 @@ it can answer GitHub's 10-second webhook timeout comfortably.
 import hashlib
 import hmac
 import json
+import logging
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -35,6 +37,7 @@ from validationops.ingest.normalize import normalize_workflow_run
 from validationops.queue.stream import enqueue_failure, get_stream
 
 router = APIRouter()
+logger = logging.getLogger("validationops.webhooks")
 
 _SIGNATURE_PREFIX = "sha256="
 
@@ -81,6 +84,10 @@ async def github_webhook(
         )
 
     delivery_id = request.headers.get("X-GitHub-Delivery", "")
+    # GitHub's delivery id doubles as our correlation id: it is unique per
+    # delivery and also shown in GitHub's own webhook log, so one id traces a
+    # failure from GitHub, through this endpoint, to the worker.
+    correlation_id = delivery_id or str(uuid.uuid4())
     event_type = request.headers.get("X-GitHub-Event", "unknown")
     payload = json.loads(raw_body)
 
@@ -124,6 +131,7 @@ async def github_webhook(
 
     # 4. Queue the id for the worker. expire_on_commit=False keeps failure.id
     #    readable after the commit above.
-    enqueue_failure(stream, failure.id)
+    enqueue_failure(stream, failure.id, correlation_id)
+    logger.info("queued failure_event_id=%s correlation_id=%s", failure.id, correlation_id)
 
     return Response(status_code=status.HTTP_202_ACCEPTED)
