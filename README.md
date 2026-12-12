@@ -45,7 +45,6 @@ docker compose exec postgres psql -U validationops -c "\d failure_events"
 `POST /webhooks/github` accepts a GitHub webhook only when its
 `X-Hub-Signature-256` header matches an HMAC-SHA256 of the raw body, computed
 with `GITHUB_WEBHOOK_SECRET`. Valid → `202 Accepted`; missing or wrong → `401`.
-No database writes yet (that is Step 5).
 
 ```bash
 # valid signature -> 202
@@ -58,3 +57,18 @@ curl -i -X POST localhost:8000/webhooks/github \
 # missing/wrong signature -> 401
 curl -i -X POST localhost:8000/webhooks/github -d "$BODY"
 ```
+
+## Store, dedupe, queue (Step 5)
+
+A trusted webhook is now persisted and queued, all within the fast 202 path:
+
+1. The raw delivery is stored in `webhook_deliveries` (audit trail), keyed by
+   GitHub's `X-GitHub-Delivery` id so a redelivery is ignored.
+2. A finished, failed `workflow_run` is normalized (via
+   `validationops.ingest.normalize`) into a `failure_events` row, keyed by
+   `(repo, run_id, run_attempt)` so the same run is never queued twice. A
+   success or a non-`workflow_run` event is stored for audit but creates no row.
+3. The new failure's id is appended (`XADD`) to the Redis Stream
+   `validationops:failure_events` for the worker to pick up (Step 6).
+
+All slow triage work happens in that worker, never in the request.

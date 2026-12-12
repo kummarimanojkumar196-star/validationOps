@@ -4,8 +4,10 @@ Every ORM model inherits from Base; Alembic reads Base.metadata to know
 which tables should exist.
 """
 
+from collections.abc import Iterator
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from validationops.config import settings
 
@@ -27,3 +29,18 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 class Base(DeclarativeBase):
     """Base class for all ORM models."""
+
+
+def get_db() -> Iterator[Session]:
+    """FastAPI dependency: yield a session, always close it after the request.
+
+    ``yield`` hands the session to the endpoint; the ``finally`` runs once the
+    response is sent, so the connection goes back to the pool even on error.
+    Tests override this dependency with an in-memory SQLite session, so the
+    endpoint needs no real Postgres.
+    """
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

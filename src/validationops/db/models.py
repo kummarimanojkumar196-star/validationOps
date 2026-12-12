@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     DateTime,
     Integer,
@@ -28,8 +29,10 @@ class WebhookDelivery(Base):
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    # The whole payload, stored as JSONB so we can query inside it later.
-    payload: Mapped[dict] = mapped_column(JSONB)
+    # The whole payload, stored as JSONB on Postgres so we can query inside it
+    # later. On SQLite (tests only) it falls back to plain JSON; the Postgres
+    # DDL and the existing migration are unchanged.
+    payload: Mapped[dict] = mapped_column(JSONB().with_variant(JSON(), "sqlite"))
 
 
 class FailureEvent(Base):
