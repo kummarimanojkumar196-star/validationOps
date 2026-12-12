@@ -72,3 +72,32 @@ A trusted webhook is now persisted and queued, all within the fast 202 path:
    `validationops:failure_events` for the worker to pick up (Step 6).
 
 All slow triage work happens in that worker, never in the request.
+
+## The worker (Step 6)
+
+The worker drains the stream. Run it next to the API:
+
+```bash
+uv run python -m validationops.worker
+```
+
+It joins the Redis consumer group `triage-workers` and loops:
+
+1. **Reclaim** jobs another worker read but never acknowledged for 60 s
+   (that worker crashed mid-job), using `XAUTOCLAIM`.
+2. **Read** new jobs with `XREADGROUP` (blocks up to 5 s when idle).
+3. **Process** each job, then **acknowledge** it with `XACK`. A job whose
+   processing raises is left unacknowledged, so it is retried later.
+
+Processing is a placeholder for now: it marks the `failure_events` row `done`.
+Each job carries a **correlation id** (GitHub's `X-GitHub-Delivery`), logged by
+both the API and the worker, so one failure can be traced end to end:
+
+```
+queued failure_event_id=1 correlation_id=d1          <- API
+processing failure_event_id=1 ... correlation_id=d1  <- worker
+acked job 1765...-0 correlation_id=d1                <- worker
+```
+
+Inspect the group with
+`docker compose exec redis redis-cli XPENDING validationops:failure_events triage-workers`.
