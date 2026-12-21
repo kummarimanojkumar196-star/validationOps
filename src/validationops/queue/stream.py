@@ -22,9 +22,17 @@ def get_redis() -> redis.Redis:
     return redis.from_url(settings.redis_url)
 
 
-def enqueue_failure(client: redis.Redis, failure_event_id: int) -> bytes:
-    """Append one failure event id to the stream; return the stream entry id."""
-    return client.xadd(STREAM_KEY, {"failure_event_id": failure_event_id})
+def enqueue_failure(client: redis.Redis, failure_event_id: int, correlation_id: str) -> bytes:
+    """Append one job to the stream; return the stream entry id.
+
+    The job carries the failure's id (the work) and a correlation id (a tag
+    that appears in every log line about this job, in the API and the worker,
+    so one failure can be traced end to end).
+    """
+    return client.xadd(
+        STREAM_KEY,
+        {"failure_event_id": failure_event_id, "correlation_id": correlation_id},
+    )
 
 
 def get_stream() -> redis.Redis:

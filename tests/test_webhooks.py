@@ -136,7 +136,8 @@ def test_failed_run_is_stored_and_queued(wiring: Wiring) -> None:
     assert len(wiring.stream.entries) == 1
     key, fields = wiring.stream.entries[0]
     assert key == "validationops:failure_events"
-    assert fields == {"failure_event_id": failure.id}
+    # The job carries the id plus a correlation id (GitHub's delivery id).
+    assert fields == {"failure_event_id": failure.id, "correlation_id": "d1"}
 
 
 def test_redelivery_same_delivery_id_is_ignored(wiring: Wiring) -> None:
