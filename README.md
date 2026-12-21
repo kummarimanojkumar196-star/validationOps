@@ -1,5 +1,7 @@
 # ValidationOps
 
+[![CI](https://github.com/kummarimanojkumar196-star/validationOps/actions/workflows/ci.yml/badge.svg)](https://github.com/kummarimanojkumar196-star/validationOps/actions/workflows/ci.yml)
+
 Agentic triage for CI test failures: fetch logs, classify each failure (real bug / flaky test / infra or bench issue), point to the likely culprit commit, rerun flaky jobs, and ask a human before filing defects.
 
 ## Setup
@@ -101,3 +103,23 @@ acked job 1765...-0 correlation_id=d1                <- worker
 
 Inspect the group with
 `docker compose exec redis redis-cli XPENDING validationops:failure_events triage-workers`.
+
+## CI (Step 7)
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request,
+as two parallel jobs:
+
+- **lint-and-test**: `ruff check`, `ruff format --check`, and the unit tests.
+  No services; the unit tests use in-memory fakes.
+- **integration**: GitHub starts real Postgres 16 and Redis 7 containers, then
+  the job runs `alembic upgrade head`, `alembic check` (fails if the models and
+  the migrations disagree), and the tests marked `integration`.
+
+The integration tests skip unless `VALIDATIONOPS_INTEGRATION=1`, so plain
+`uv run pytest` works without Docker. To run them locally:
+
+```bash
+docker compose up -d
+uv run alembic upgrade head
+VALIDATIONOPS_INTEGRATION=1 uv run pytest -q -m integration
+```

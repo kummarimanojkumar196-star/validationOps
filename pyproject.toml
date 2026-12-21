@@ -23,6 +23,9 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: needs real Postgres and Redis (run with VALIDATIONOPS_INTEGRATION=1)",
+]
 
 [tool.ruff]
 line-length = 100
