@@ -23,8 +23,9 @@ class WebhookDelivery(Base):
     __tablename__ = "webhook_deliveries"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # GitHub's X-GitHub-Delivery header; unique so we can ignore repeats.
-    delivery_id: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    # GitHub's X-GitHub-Delivery header; unique (see __table_args__) so we can
+    # ignore repeats. The unique constraint's own index also serves lookups.
+    delivery_id: Mapped[str] = mapped_column(String(255))
     event_type: Mapped[str] = mapped_column(String(64))
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -33,6 +34,10 @@ class WebhookDelivery(Base):
     # later. On SQLite (tests only) it falls back to plain JSON; the Postgres
     # DDL and the existing migration are unchanged.
     payload: Mapped[dict] = mapped_column(JSONB().with_variant(JSON(), "sqlite"))
+
+    # Named, so the model matches migration 0001 exactly (checked by
+    # `alembic check` in CI).
+    __table_args__ = (UniqueConstraint("delivery_id", name="uq_webhook_delivery_id"),)
 
 
 class FailureEvent(Base):
